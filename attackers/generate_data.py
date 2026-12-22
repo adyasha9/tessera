@@ -101,12 +101,12 @@ async def main(url, per_config, parallel):
         for browser in browsers.values():
             await browser.close()
 
-    print(f"{'config':<28}{'saved':>6}{'mean':>7}  ALLOW CHALLENGE BLOCK  (rules)")
+    print(f"{'config':<28}{'saved':>6}  ALLOW CHALLENGE BLOCK  (rules)")
     for cfg in CONFIGS:
         rows = results[cfg.name]
         if rows:
             verdicts = [row["verdict"] for row in rows]
-            print(f"{cfg.name:<28}{len(rows):>6}{sum(r['score'] for r in rows) / len(rows):>7.2f}"
+            print(f"{cfg.name:<28}{len(rows):>6}"
                   f"  {verdicts.count('ALLOW'):>5}{verdicts.count('CHALLENGE'):>10}"
                   f"{verdicts.count('BLOCK'):>6}")
     print(f"\nSaved {sum(map(len, results.values()))} bot sessions, {len(failures)} failed.")

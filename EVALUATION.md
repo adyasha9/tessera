@@ -144,6 +144,17 @@ changed results are published.
 
 The README will call this a proof of concept.
 
+## Security decisions that affect what is visible
+
+Decided before any human data was collected. They do not change the evaluation method.
+
+- **Scores and reasons never reach the browser.** `/score` returns only the verdict and a
+  token. The token and `/verify` do not contain the score either, because a bot that got
+  through could use it to improve. Evaluation reads scores on the server instead.
+- **Each token works once.** A valid token is refused the second time it is presented.
+  This stops one token vouching for many submissions. It does not stop someone completing
+  the form again for each submission.
+
 ## Change log
 
 | Date | Change | Reason | Had results been seen? |
@@ -151,3 +162,4 @@ The README will call this a proof of concept.
 | 2026-12-22 | First version | – | No |
 | 2026-12-22 | Human sessions kept in a private file instead of the public dataset. Method unchanged. | Participants' privacy | No |
 | 2026-12-22 | Trained model file kept private; `model_card.json` stays public. Method unchanged. | A forest stores values from its training data | No |
+| 2026-12-22 | Scores removed from tokens and `/verify`; tokens made single-use. Method unchanged. | Security | No |

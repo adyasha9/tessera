@@ -10,3 +10,6 @@ data/*
 
 # Trained models store values taken from the private human sessions.
 *.joblib
+
+# Secrets
+.env*

@@ -5,13 +5,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import models
+from api import models, tokens
 from api.features import Features
 from api.score import score_session
 
@@ -25,6 +25,7 @@ COLLECT_ENABLED = os.environ.get("TESSERA_COLLECT") == "1"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     models.init_db()
+    tokens.warn_if_unsafe()
     yield
 
 
@@ -74,11 +75,33 @@ def health():
 
 @app.post("/score")
 def score(request: ScoreRequest):
-    """Score one submission with the rules baseline and store the result."""
+    """Score one submission and store the result.
+
+    This response goes to the visitor's browser, so it holds only the verdict and, for
+    ALLOW, a proof token. The score and reasons stay in the database: showing them here
+    would tell bot authors what to fix.
+    """
     features = request.features.model_dump()
     result = score_session(features)
     session_id = models.save_session(features, result)
-    return {"session_id": session_id, **result}
+    allowed = result["verdict"] == "ALLOW"
+    response = {
+        "verdict": result["verdict"],
+        "token": tokens.issue("ALLOW") if allowed else None,
+    }
+    if COLLECT_ENABLED:
+        response["session_id"] = session_id  # collect mode needs it to label the session
+    return response
+
+
+@app.get("/verify")
+def verify(response: Response, token: str = ""):
+    """Called once by the site's server before it accepts a submission.
+
+    This uses the token up: a second call with the same token is refused.
+    """
+    response.headers["Cache-Control"] = "no-store"  # a cached answer would defeat single use
+    return tokens.redeem(token)
 
 
 @app.post("/collect")

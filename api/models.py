@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import threading
+import time
 import uuid
 from contextlib import closing
 from datetime import datetime, timezone
@@ -33,6 +34,18 @@ CREATE TABLE IF NOT EXISTS sessions (
 )
 """
 
+# Proof tokens that have been accepted once. Only a hash of each token's random ID is kept,
+# never the token, and nothing here links back to a session.
+USED_TOKENS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS used_tokens (
+    jti_hash     TEXT PRIMARY KEY,
+    expires_at   INTEGER NOT NULL  -- Unix time; the row is deleted soon after
+)
+"""
+# Rows outlive their token by a minute, so a token presented in its last instant cannot be
+# accepted twice.
+USED_TOKEN_GRACE_SECONDS = 60
+
 
 def connect() -> sqlite3.Connection:
     DATA_DIR.mkdir(exist_ok=True)
@@ -42,6 +55,7 @@ def connect() -> sqlite3.Connection:
 def init_db() -> None:
     with closing(connect()) as conn, conn:
         conn.execute(SCHEMA)
+        conn.execute(USED_TOKENS_SCHEMA)
 
 
 def save_session(features: dict, result: dict) -> str:
@@ -57,6 +71,20 @@ def save_session(features: dict, result: dict) -> str:
              result["verdict"], json.dumps(result["explanations"])),
         )
     return session_id
+
+
+def mark_token_used(jti_hash: str, expires_at: int) -> bool:
+    """Record a token as used. Returns False if it already was.
+
+    The primary key decides, not a separate lookup, so two simultaneous requests cannot
+    both succeed. Expired rows are cleared here, which keeps the table small.
+    """
+    with closing(connect()) as conn, conn:
+        conn.execute("DELETE FROM used_tokens WHERE expires_at < ?",
+                     (int(time.time()) - USED_TOKEN_GRACE_SECONDS,))
+        added = conn.execute("INSERT OR IGNORE INTO used_tokens VALUES (?, ?)",
+                             (jti_hash, expires_at))
+        return added.rowcount == 1
 
 
 def add_to_dataset(session_id: str, label: int, source: str) -> str:

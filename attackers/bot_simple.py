@@ -65,9 +65,8 @@ def pick_answers(rng):
 
 
 def report(name, result):
-    print(f"{name}: {result['score']} {result['verdict']}")
-    for item in result["explanations"]:
-        print(f"  {item['effect']:+.3f}  {item['text']}")
+    # A bot sees only what any browser sees. Scores and reasons are in the database.
+    print(f"{name}: {result['verdict']}, {'got a token' if result['token'] else 'no token'}")
 
 
 async def main(url):
