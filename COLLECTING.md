@@ -6,6 +6,19 @@ matters more than more sessions.
 This guide works when you and the person are **on the same Wi-Fi**. A relative elsewhere
 cannot open these links.
 
+> **WARNING: human sessions are private, and this GitHub repo is public.**
+> They are saved in `data/human_sessions.jsonl`, which git ignores. Never:
+> - run `git add -f` or `git add --force` on anything in `data/`
+> - copy human rows into `data/sessions.jsonl`, the public bot file
+> - run `git clean -x`, which deletes ignored files, including this one
+> - switch to a branch without this project's `.gitignore`, where the file is unprotected
+> - paste rows into an issue, a README, a chat or a screenshot
+
+The trained model, `api/model.joblib`, is private too, because it stores some values taken
+from these sessions. Git ignores it. The public repo gets the code, the bot dataset, the
+evaluation plan, overall metrics and `model_card.json`. The tradeoff is that others can
+rerun the method, but cannot reproduce the exact numbers.
+
 ## 1. Start (once per sitting)
 
 1. Connect your Mac and the phones to the same Wi-Fi. Use home Wi-Fi or a personal
@@ -50,9 +63,10 @@ Keep the list of who has which code on paper, never in this folder.
 > "I'm building a tool that tells real people from bots on web forms. It records how you
 > fill in this form: typing speed and pauses, corrections, mouse movement, and how long it
 > takes. It does not record what you type or which keys you press. It's saved under a code,
-> not your name, and I'll use it to train and test my project. The data file may be
-> published with the project. It's your choice, and you can stop at any time. If you change
-> your mind, tell me and I'll remove your sessions from the training data. Is that okay?"
+> not your name, and I'll use it to train and test my project. I may publish the overall
+> results, like how often it was right, but I won't publish your recorded sessions. It's
+> your choice, and you can stop at any time. If you change your mind, tell me and I'll
+> remove your sessions from the training data. Is that okay?"
 
 Only continue after a clear yes. Adults only. Translate it if that is easier for them.
 
@@ -91,25 +105,26 @@ next field, the arrow keys choose an option in question 3, and Tab then Enter su
 Total human sessions:
 
 ```bash
-grep -c '"label": 1' data/sessions.jsonl
+grep -c '"label": 1' data/human_sessions.jsonl
 ```
 
 Sessions per person (the number of lines is the number of people):
 
 ```bash
-grep -o '"source": "p[0-9]*"' data/sessions.jsonl | sort | uniq -c
+grep -o '"source": "p[0-9]*"' data/human_sessions.jsonl | sort | uniq -c
 ```
 
 Sessions without a mouse, which means phones and tablets:
 
 ```bash
-grep '"label": 1' data/sessions.jsonl | grep -c '"mouse_available": false'
+grep -c '"mouse_available": false' data/human_sessions.jsonl
 ```
 
-After each sitting, make a backup outside the project:
+After each sitting, make a backup outside the project. Git does not back this file up, so
+this is the only other copy. Keep it off shared or public folders.
 
 ```bash
-cp data/sessions.jsonl ~/Desktop/tessera-sessions-backup.jsonl
+cp data/human_sessions.jsonl ~/Desktop/tessera-human_sessions-backup.jsonl
 ```
 
 ## 7. If something goes wrong
@@ -123,13 +138,19 @@ cp data/sessions.jsonl ~/Desktop/tessera-sessions-backup.jsonl
 | Someone wants their data removed | Run the command below with their code, and remove them from any backup too. |
 
 ```bash
-sed -i '' '/"source": "p07"/d' data/sessions.jsonl
+sed -i '' '/"source": "p07"/d' data/human_sessions.jsonl
 ```
 
 ## 8. Finish
 
 Press Ctrl+C in the server window. While it runs, anyone on that Wi-Fi can reach it.
 
-`data/sessions.jsonl` holds only features, a label and the code. The scoring database,
-`data/tessera.db`, also records when each form was submitted. It stays on your Mac and git
-ignores it. Never share it.
+`data/human_sessions.jsonl` holds only features, a label and the code. The scoring database,
+`data/tessera.db`, also records when each form was submitted. Git ignores both. Never share
+either one.
+
+Before every push, run this check. It must end with `OK`. If it does not, do not push:
+
+```bash
+.venv/bin/python -m unittest tests.test_dataset
+```

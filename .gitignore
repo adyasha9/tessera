@@ -1,6 +1,12 @@
 .venv/
 __pycache__/
 .DS_Store
-# Local session database (created at startup)
-data/*.db
-data/*.db-*
+
+# Everything in data/ is private unless listed here. The bot dataset is the only public
+# file; human sessions, the scoring database and any copies or backups are never committed.
+data/*
+!data/sessions.jsonl
+*human_sessions*
+
+# Trained models store values taken from the private human sessions.
+*.joblib

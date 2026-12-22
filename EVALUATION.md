@@ -24,10 +24,25 @@ Four scorers are compared on exactly the same sessions:
 - **Humans (label 1):** at least 30 sessions from at least 10 people, at least a third on
   phones, collected as described in COLLECTING.md. Training does not start below this
   without an explicit decision, recorded in the log.
+  These sessions stay private in `data/human_sessions.jsonl`, which git ignores.
 - **Bots (label 0):** the 224 sessions, 8 from each of 28 configs, already in the dataset.
 - **Exclusions:** a session may be removed only before training, and only because it was a
   test entry, was saved under the wrong code, or its owner withdrew. Never because of its
   score. Each removal is logged.
+
+## What is public and what is private
+
+| Public | Private (ignored by git) |
+|---|---|
+| Code, this plan, the bot dataset, aggregate metrics, `api/model_card.json` | Human sessions, the scoring database, the trained model `api/model.joblib` |
+
+The model is private because a trained random forest stores split values taken from its
+training data, which could reveal details of individual human sessions.
+
+**The tradeoff:** others can read and rerun the method with their own human sessions. They
+cannot reproduce the exact numbers reported here or check them against the original data. A
+fresh copy of the repo has no trained model, so it scores with the rules baseline until
+someone trains one.
 
 ## Frozen choices
 
@@ -134,3 +149,5 @@ The README will call this a proof of concept.
 | Date | Change | Reason | Had results been seen? |
 |---|---|---|---|
 | 2026-12-22 | First version | – | No |
+| 2026-12-22 | Human sessions kept in a private file instead of the public dataset. Method unchanged. | Participants' privacy | No |
+| 2026-12-22 | Trained model file kept private; `model_card.json` stays public. Method unchanged. | A forest stores values from its training data | No |

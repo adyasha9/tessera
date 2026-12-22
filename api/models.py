@@ -10,7 +10,13 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DB_PATH = DATA_DIR / "tessera.db"
-DATASET_PATH = DATA_DIR / "sessions.jsonl"  # labeled sessions for training
+
+# Labeled sessions for training, split by who they came from. The bot file is public. The
+# human file is ignored by git and must stay on this computer.
+DATASET_PATHS = {
+    0: DATA_DIR / "sessions.jsonl",
+    1: DATA_DIR / "human_sessions.jsonl",
+}
 _dataset_lock = threading.Lock()
 
 # There is deliberately no column for answers, names, IP addresses or user agents.
@@ -54,7 +60,7 @@ def save_session(features: dict, result: dict) -> str:
 
 
 def add_to_dataset(session_id: str, label: int, source: str) -> str:
-    """Copy a stored session's features to the training dataset with a label.
+    """Copy a stored session's features to the bot or human dataset, chosen by label.
 
     The dataset keeps features, label and source only. The session id is used to find
     the features and is not written, and neither is the time, so a row cannot be traced
@@ -70,7 +76,7 @@ def add_to_dataset(session_id: str, label: int, source: str) -> str:
 
     # Two genuine sessions never match on every timing value, so an exact match means the
     # same session was sent twice. The lock keeps the check and the write together.
-    with _dataset_lock, DATASET_PATH.open("a+") as file:
+    with _dataset_lock, DATASET_PATHS[label].open("a+") as file:
         file.seek(0)
         if any(json.loads(line)["features"] == features for line in file):
             return "duplicate"
