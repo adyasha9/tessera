@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import threading
 import uuid
 from contextlib import closing
 from datetime import datetime, timezone
@@ -10,6 +11,7 @@ from pathlib import Path
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DB_PATH = DATA_DIR / "tessera.db"
 DATASET_PATH = DATA_DIR / "sessions.jsonl"  # labeled sessions for training
+_dataset_lock = threading.Lock()
 
 # There is deliberately no column for answers, names, IP addresses or user agents.
 # model_score stays NULL until the model is served (step 6).
@@ -51,22 +53,26 @@ def save_session(features: dict, result: dict) -> str:
     return session_id
 
 
-def add_to_dataset(session_id: str, label: int, source: str) -> bool:
+def add_to_dataset(session_id: str, label: int, source: str) -> str:
     """Copy a stored session's features to the training dataset with a label.
 
-    Reading the features from the database means the dataset holds exactly what was
-    scored. Returns False if the session does not exist.
+    The dataset keeps features, label and source only. The session id is used to find
+    the features and is not written, and neither is the time, so a row cannot be traced
+    back to when someone took part. Returns "saved", "duplicate" or "not_found".
     """
     with closing(connect()) as conn:
         row = conn.execute(
-            "SELECT created_at, features FROM sessions WHERE id = ?", (session_id,)
+            "SELECT features FROM sessions WHERE id = ?", (session_id,)
         ).fetchone()
     if row is None:
-        return False
-    record = {
-        "session_id": session_id, "created_at": row[0], "label": label,
-        "source": source, "features": json.loads(row[1]),
-    }
-    with DATASET_PATH.open("a") as file:
-        file.write(json.dumps(record) + "\n")
-    return True
+        return "not_found"
+    features = json.loads(row[0])
+
+    # Two genuine sessions never match on every timing value, so an exact match means the
+    # same session was sent twice. The lock keeps the check and the write together.
+    with _dataset_lock, DATASET_PATH.open("a+") as file:
+        file.seek(0)
+        if any(json.loads(line)["features"] == features for line in file):
+            return "duplicate"
+        file.write(json.dumps({"label": label, "source": source, "features": features}) + "\n")
+    return "saved"

@@ -66,6 +66,9 @@ Only continue after a clear yes. Adults only. Translate it if that is easier for
 5. After Submit, the page must say **"Thanks! Session saved under p01."**
 6. For the next session, reload the page. Ask for different answers each time.
 
+If the same session is sent twice, only one copy is kept: a session whose values all match
+an existing row is skipped. No ID is stored to do this.
+
 Never submit test or joke entries in collect mode, and never run the bots with a `p` code.
 
 ## 5. Who to include
@@ -126,3 +129,7 @@ sed -i '' '/"source": "p07"/d' data/sessions.jsonl
 ## 8. Finish
 
 Press Ctrl+C in the server window. While it runs, anyone on that Wi-Fi can reach it.
+
+`data/sessions.jsonl` holds only features, a label and the code. The scoring database,
+`data/tessera.db`, also records when each form was submitted. It stays on your Mac and git
+ignores it. Never share it.

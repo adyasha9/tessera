@@ -86,9 +86,10 @@ def collect(request: HumanLabel | BotLabel):
     """Collect mode: add an already scored session to the training dataset."""
     if not COLLECT_ENABLED:
         raise HTTPException(404, "Collect mode is off. Start the server with TESSERA_COLLECT=1.")
-    if not models.add_to_dataset(request.session_id, request.label, request.source):
+    status = models.add_to_dataset(request.session_id, request.label, request.source)
+    if status == "not_found":
         raise HTTPException(404, "No such session.")
-    return {"status": "saved", "source": request.source}
+    return {"status": status, "source": request.source}
 
 
 # Serving the demo from the API keeps everything on one origin, so no CORS setup yet.
