@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.DS_Store
+# Local session database (created at startup)
+data/*.db
+data/*.db-*
